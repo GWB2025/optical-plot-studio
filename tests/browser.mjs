@@ -10,6 +10,7 @@ const page = await browser.newPage({
   viewport: { width: 1440, height: 1000 },
   acceptDownloads: true,
 });
+page.setDefaultTimeout(12000);
 const pageErrors = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
 const dir = resolve("test-results");
@@ -46,7 +47,8 @@ try {
     process.env.STUDIO_URL ||
       pathToFileURL(resolve("dist/Optical-Plot-Studio.html")).href,
   );
-  await page.waitForSelector("#ink path");
+  await page.waitForSelector("#ink path", { state: "attached" });
+  assert.ok(await page.locator("#sheet").isVisible());
   assert.equal(await page.locator("#ink path").count(), 122);
   assert.match(await page.locator("#report").textContent(), /0\.658 mm/);
   await page.screenshot({ path: resolve(dir, "desktop.png") });
@@ -65,7 +67,8 @@ try {
   await settle();
   assert.equal(await page.locator("#sphere-strength").inputValue(), "0.4");
   await page.reload();
-  await page.waitForSelector("#ink path");
+  await page.waitForSelector("#ink path", { state: "attached" });
+  assert.ok(await page.locator("#sheet").isVisible());
   assert.equal(await page.locator("#sphere-strength").inputValue(), "0.4");
   await page.locator("#reset").click();
   await toggleSection("Pen");
@@ -188,6 +191,10 @@ try {
   await page.screenshot({ path: resolve(dir, "mobile.png") });
   assert.deepEqual(pageErrors, []);
   console.log("Browser checks passed.");
+} catch (error) {
+  await page.screenshot({ path: resolve(dir, "failure.png") });
+  console.error("Page errors", pageErrors);
+  throw error;
 } finally {
   await browser.close();
 }
