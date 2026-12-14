@@ -13,6 +13,34 @@ export interface Options {
   registration: boolean;
 }
 
+/** Accept saved preferences or a pass metadata record, independently of the artwork. */
+export function readOptions(
+  data: string | null | undefined,
+): Options | undefined {
+  if (!data) return;
+  try {
+    const saved = JSON.parse(data);
+    const opts = saved?.options ?? saved;
+    if (
+      opts &&
+      ["automatic", "single", "family", "colour", "region"].includes(
+        opts.mode,
+      ) &&
+      Number.isInteger(opts.target) &&
+      opts.target >= 50000 &&
+      opts.target <= pointLimit &&
+      typeof opts.registration === "boolean"
+    )
+      return {
+        mode: opts.mode,
+        target: opts.target,
+        registration: opts.registration,
+      };
+  } catch {
+    // Interrupted storage writes and invalid metadata leave the drawing usable.
+  }
+}
+
 export interface Pass {
   paths: DrawingPath[];
   label: string;

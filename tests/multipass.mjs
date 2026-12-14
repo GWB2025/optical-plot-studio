@@ -293,6 +293,22 @@ try {
     () => document.querySelectorAll("#ink path").length === 268,
   );
   assert.equal(fingerprint(await drawing()), fingerprint(reference));
+  await page.check("#registration");
+  await page.fill("#export-target", "230000");
+  await page.press("#export-target", "Tab");
+  await expectPasses(2);
+  await page.reload();
+  await expectPasses(2);
+  assert.equal(await page.inputValue("#export-mode"), "family");
+  assert.equal(await page.inputValue("#export-target"), "230000");
+  assert.equal(await page.isChecked("#registration"), true);
+  assert.equal(await page.locator("#ink path").count(), 272);
+  await page.click("#a4-sphere");
+  await page.reload();
+  await expectPasses(2);
+  assert.equal(await page.isChecked("#registration"), false);
+  assert.equal(await page.inputValue("#export-target"), "250000");
+  assert.equal(fingerprint(await drawing()), fingerprint(reference));
   assert.deepEqual(failures, []);
   await writeFile(
     resolve(output, "A4-import-report.json"),

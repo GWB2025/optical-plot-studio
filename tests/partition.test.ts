@@ -3,7 +3,7 @@ import { finalPaths } from "../src/export/svg";
 import { buildDrawing } from "../src/generators/drawing";
 import { importProfile, pointLimit } from "../src/validation/plotter";
 import { classic, type DrawingPath } from "../src/project";
-import { partition, type Options } from "../src/export/partition";
+import { partition, readOptions, type Options } from "../src/export/partition";
 
 const automatic: Options = {
   mode: "automatic",
@@ -254,5 +254,34 @@ describe("input limits", () => {
     const config = structuredClone(classic);
     config.paper.width = 400;
     expect(() => partition(config, a6Paths, automatic)).toThrow(/bed/i);
+  });
+});
+
+describe("remembered plot passes", () => {
+  it("round-trips a two-pass choice and its registration crosses", () => {
+    const value = { ...byFamily, registration: true, target: 230000 };
+    expect(readOptions(JSON.stringify(value))).toEqual(value);
+    expect(
+      readOptions(JSON.stringify({ sequence: 1, options: value })),
+    ).toEqual(value);
+    expect(readOptions(JSON.stringify(automatic))).toEqual(automatic);
+  });
+  it("ignores damaged or unsupported settings without losing the drawing", () => {
+    for (const entry of [
+      null,
+      "",
+      "{",
+      "null",
+      "[]",
+      ...[
+        { mode: "unknown" },
+        { target: 50000.5 },
+        { target: 49999 },
+        { target: 250001 },
+        { registration: "false" },
+        { target: "250000" },
+      ].map((patch) => JSON.stringify({ ...byFamily, ...patch })),
+    ])
+      expect(readOptions(entry)).toBeUndefined();
   });
 });

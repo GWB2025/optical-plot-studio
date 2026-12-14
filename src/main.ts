@@ -14,6 +14,7 @@ import {
   settings,
   showPasses,
 } from "./ui/passes";
+import { readOptions } from "./export/partition";
 import { previewPointLimit } from "./generators/drawing";
 import {
   classic,
@@ -35,6 +36,7 @@ const get = <T extends HTMLElement = HTMLElement>(id: string) =>
 const btn = (id: string) => get<HTMLButtonElement>(id);
 const sheet = document.querySelector<SVGSVGElement>("#sheet")!;
 const storageKey = "optical-plot-studio.project.v2";
+const optionsKey = "optical-plot-studio.export.v2";
 const ns = "http://www.w3.org/2000/svg";
 const copy = (p: Project) => structuredClone(p);
 let project = copy(classic);
@@ -80,11 +82,19 @@ secondColour.onchange = () => {
   project.grid.verticalColour = secondColour.value;
   update();
 };
-bindPassControls(() => update(false));
+bindPassControls(() => update());
+try {
+  const saved = readOptions(localStorage.getItem(optionsKey));
+  if (saved) configure(saved.mode, saved.target, saved.registration);
+} catch {
+  /* Preferences are optional in private browsing. */
+}
 function storeValid() {
   if (checkProject(project).length === 0)
     try {
       localStorage.setItem(storageKey, JSON.stringify(project));
+      const options = JSON.stringify(settings());
+      if (readOptions(options)) localStorage.setItem(optionsKey, options);
     } catch {
       /* File downloads still work. */
     }
@@ -96,8 +106,8 @@ function update(commit = true) {
     if (undo.length > 50) undo.shift();
     redo = [];
     committed = next;
-    storeValid();
   }
+  if (commit) storeValid();
   sync(project);
   twoInks.checked = Boolean(project.grid.verticalColour);
   get("vertical-label").hidden = !twoInks.checked;
@@ -481,24 +491,8 @@ file.onchange = async () => {
       const details = new DOMParser()
         .parseFromString(text, "image/svg+xml")
         .querySelector("metadata#optical-plot-pass")?.textContent;
-      if (details) {
-        try {
-          const opts = JSON.parse(details)?.options;
-          if (
-            opts &&
-            ["automatic", "single", "family", "colour", "region"].includes(
-              opts.mode,
-            ) &&
-            Number.isInteger(opts.target) &&
-            opts.target >= 50000 &&
-            opts.target <= 250000 &&
-            typeof opts.registration === "boolean"
-          )
-            configure(opts.mode, opts.target, opts.registration);
-        } catch {
-          /* A drawing can be recovered independently of the export preferences. */
-        }
-      }
+      const opts = readOptions(details);
+      if (opts) configure(opts.mode, opts.target, opts.registration);
     }
     project = loaded;
     undo = [];

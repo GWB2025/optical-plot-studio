@@ -11,7 +11,7 @@ A browser-based op art instrument for the Writing Robot T-A4. The first prototyp
 3. Leave **Registration crosses** off for an unmarked print. For an alignment test, enable the crosses on scrap paper with at least 5 mm margins.
 4. Choose **Export 2 passes · ZIP** and extract the folder. Check the combined preview and the instructions in the archive.
 5. Fix the paper in place. Use the same origin, A4 portrait, **Actual size** and **Outline paths** for each SVG. Draw Pass-01.svg (159 horizontal strokes), let the ink dry, then draw Pass-02.svg (109 vertical strokes). Recentring each file or moving the paper can shift the two grids.
-6. Open either SVG to recover the complete editable project and the pass settings. The JSON file holds the artwork settings. The preview uses a separate autosave slot and can read existing v0.1 settings.
+6. Open either SVG to recover the complete editable project and the pass settings. The JSON file holds the artwork settings. The preview remembers the splitting method, point target and registration choice across reloads. It uses separate autosave slots and can read existing v0.1 settings.
 
 The full artwork measures 61.121 m of pen-down travel. Both passes use the same coordinates and occupy about 87% of the importer’s 250,000-point capacity. Physical alignment depends on the machine returning accurately to its origin.
 
