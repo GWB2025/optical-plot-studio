@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#17352e" />
+    <title>Optical Plot Studio · Invisible Sphere</title>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="brand">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 44 44"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
+          <circle cx="22" cy="22" r="18" />
+          <ellipse
+            cx="22"
+            cy="22"
+            rx="10"
+            ry="18"
+            transform="rotate(-35 22 22)"
+          />
+          <ellipse
+            cx="22"
+            cy="22"
+            rx="18"
+            ry="7"
+            transform="rotate(-35 22 22)"
+          />
+          <path d="M8 34 36 10" /></svg
+        ><span>Optical Plot Studio</span>
+      </div>
+      <nav aria-label="Project actions">
+        <button id="open">Open project</button
+        ><input id="file" type="file" accept=".svg,.json" hidden /><button
+          id="save"
+        >
+          Save project</button
+        ><button class="accent" id="export">
+          Export SVG <span aria-hidden="true">↗</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>Invisible Sphere</h1>
+          <p>Shape a flat grid into a spherical lens for your pen plotter.</p>
+        </div>
+        <div class="preset">
+          <label for="preset">Artwork preset</label
+          ><select id="preset"></select>
+        </div>
+      </div>
+      <div class="studio">
+        <section class="panel controls" aria-label="Design controls">
+          <div class="bar">
+            <h2>Design controls</h2>
+            <button id="reset" class="small">Reset</button>
+          </div>
+          <div id="controls"></div>
+        </section>
+        <section class="panel workspace" aria-label="Artwork preview">
+          <div class="bar">
+            <h2>Print preview</h2>
+            <div class="viewbuttons">
+              <button class="small" id="guides" aria-pressed="false">
+                Guides</button
+              ><button class="small" id="zoomout" aria-label="Zoom out">
+                −</button
+              ><button class="small" id="fit">Fit</button
+              ><button class="small" id="zoomin" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+          <div id="board">
+            <svg
+              id="sheet"
+              aria-label="Invisible Sphere drawing"
+              role="img"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect id="paper" fill="white" />
+              <g
+                id="ink"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              ></g>
+              <g id="overlay"></g>
+            </svg>
+          </div>
+          <div class="caption">
+            <span id="paper-caption"></span><span id="pen-caption"></span>
+          </div>
+          <div class="previewtools">
+            <label
+              ><input type="checkbox" id="simulate" checked /> Simulate pen
+              width</label
+            >
+            <div>
+              <button id="undo" class="small">Undo</button
+              ><button id="redo" class="small">Redo</button>
+            </div>
+          </div>
+          <p class="hint">
+            Drag the artwork to move the sphere. Enable guides to drag its
+            radius. Shift-drag to constrain movement.
+          </p>
+        </section>
+        <aside class="panel inspector">
+          <div class="bar">
+            <h2>Plotter inspector</h2>
+            <span class="machine">T-A4</span>
+          </div>
+          <div id="report" aria-live="polite"></div>
+        </aside>
+      </div>
+      <div id="notice" role="status" aria-live="polite"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

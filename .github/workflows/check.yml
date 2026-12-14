@@ -1,0 +1,38 @@
+name: Test studio
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Load reference T-A4 importer
+        run: |
+          curl --fail --silent --show-error --location --output /tmp/ops-svg-import.js https://raw.githubusercontent.com/GWB2025/svg-plotter-ta4/aa5324f9f17bf45048a0b0272232b5c7820b1a8b/assets/svg-import.js
+          echo 'db72c7155cc7e0634f8698b846ca4e6bcf627a47a37c9af7e52f80f635ae585f  /tmp/ops-svg-import.js' | sha256sum --check
+      - run: npm run test:browser
+        env:
+          TA4_IMPORTER: /tmp/ops-svg-import.js
+      - name: Check published build and reference drawing
+        run: |
+          cmp docs/index.html dist/Optical-Plot-Studio.html
+          cmp examples/Classic-Sphere-A6-EF.svg test-results/Classic-Sphere-A6-EF.svg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-results
+          path: test-results/
