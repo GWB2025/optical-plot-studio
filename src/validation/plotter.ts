@@ -4,6 +4,10 @@ import type { DrawingPath, Project } from "../project";
 export const pointLimit = 250000;
 export const fileLimit = 8 * 1024 * 1024;
 /** SVG Plotter aa5324f, assets/svg-import.js. Identity SVG CTM has Frobenius norm sqrt(2). */
+export function resampleCount(length: number) {
+  return Math.max(1, Math.ceil((length * Math.SQRT2) / 0.2)) + 1;
+}
+
 export function importProfile(c: Project, paths: readonly DrawingPath[]) {
   const { width, height } = c.paper;
   const fits = width <= 210 && height <= 297;
@@ -18,7 +22,7 @@ export function importProfile(c: Project, paths: readonly DrawingPath[]) {
     let length = 0;
     for (let i = 1; i < line.points.length; i++)
       length += distance(line.points[i - 1], line.points[i]);
-    points += Math.max(1, Math.ceil((length * Math.SQRT2) / 0.2)) + 1;
+    points += resampleCount(length);
   }
   if (points > pointLimit)
     errors.push(
