@@ -15,4 +15,6 @@ html = html.replace(
   /<link rel="stylesheet"[^>]+href="([^"]+)"[^>]*>/g,
   (_, ref) => "<style>" + asset(ref) + "</style>",
 );
+const licence = readFileSync("node_modules/fflate/LICENSE", "utf8");
+html += "\n<!-- fflate\n" + licence + "\n-->\n";
 writeFileSync(resolve(dir, "Optical-Plot-Studio.html"), html);

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#17352e" />
-    <title>Optical Plot Studio · Invisible Sphere</title>
+    <title>Optical Plot Studio · Multi-pass preview</title>
   </head>
   <body>
     <header class="mast">
@@ -32,7 +32,8 @@
             transform="rotate(-35 22 22)"
           />
           <path d="M8 34 36 10" /></svg
-        ><span>Optical Plot Studio</span>
+        ><span>Optical Plot Studio</span
+        ><span class="version">v0.2 preview</span>
       </div>
       <nav aria-label="Project actions">
         <button id="open">Open project</button
@@ -51,9 +52,17 @@
           <h1>Invisible Sphere</h1>
           <p>Shape a flat grid into a spherical lens for your pen plotter.</p>
         </div>
-        <div class="preset">
-          <label for="preset">Artwork preset</label
-          ><select id="preset"></select>
+        <div class="quick">
+          <button
+            id="a4-sphere"
+            title="Load the 1.75 mm A4 Classic Sphere with two grid passes"
+          >
+            A4 · Two-pass sphere
+          </button>
+          <div class="preset">
+            <label for="preset">Artwork preset</label
+            ><select id="preset"></select>
+          </div>
         </div>
       </div>
       <div class="studio">
@@ -77,6 +86,7 @@
             </div>
           </div>
           <div id="board">
+            <div id="view-label" hidden></div>
             <svg
               id="sheet"
               aria-label="Invisible Sphere drawing"
@@ -111,12 +121,54 @@
             radius. Shift-drag to constrain movement.
           </p>
         </section>
-        <aside class="panel inspector">
-          <div class="bar">
-            <h2>Plotter inspector</h2>
-            <span class="machine">T-A4</span>
-          </div>
-          <div id="report" aria-live="polite"></div>
+        <aside class="inspector">
+          <section class="panel export-panel">
+            <div class="bar">
+              <h2>Plotting passes</h2>
+              <span id="file-count" class="machine"></span>
+            </div>
+            <div class="export-options">
+              <label for="export-mode">Split drawing</label>
+              <select id="export-mode">
+                <option value="automatic">Automatic</option>
+                <option value="single">Single SVG</option>
+                <option value="family">By grid family</option>
+                <option value="colour">By colour</option>
+                <option value="region">By region</option>
+              </select>
+              <label for="export-target">Points per pass</label
+              ><input
+                id="export-target"
+                type="number"
+                min="50000"
+                max="250000"
+                step="1"
+                value="200000"
+              />
+              <p class="reportnote" id="mode-help"></p>
+              <label class="checkline" for="registration"
+                >Registration crosses<input id="registration" type="checkbox"
+              /></label>
+              <label class="checkline" for="two-inks"
+                >Second ink for columns<input id="two-inks" type="checkbox"
+              /></label>
+              <label class="checkline" id="vertical-label" hidden
+                >Column colour<input
+                  id="vertical-colour"
+                  type="color"
+                  value="#a74127"
+              /></label>
+            </div>
+            <div id="pass-list" aria-label="Pass previews"></div>
+            <p id="plan-note" class="reportnote" role="status"></p>
+          </section>
+          <section class="panel">
+            <div class="bar">
+              <h2>Plotter inspector</h2>
+              <span class="machine">T-A4</span>
+            </div>
+            <div id="report" aria-live="polite"></div>
+          </section>
         </aside>
       </div>
       <div id="notice" role="status" aria-live="polite"></div>

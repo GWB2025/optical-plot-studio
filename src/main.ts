@@ -1,4 +1,20 @@
 import "./style.css";
+import "./ui/passes.css";
+import {
+  assignInk,
+  makePlan,
+  encodeArchive,
+  previewPng,
+  type Plan,
+} from "./export/archive";
+import {
+  bindPassControls,
+  clearPasses,
+  configure,
+  settings,
+  showPasses,
+} from "./ui/passes";
+import { previewPointLimit } from "./generators/drawing";
 import {
   classic,
   presets,
@@ -9,21 +25,23 @@ import {
 import { mountControls, setField, limits, fitPosition } from "./ui/controls";
 import { buildDrawing } from "./generators/drawing";
 import { analyse, checkProject, statistics } from "./validation/inspect";
-import { fileLimit, importProfile } from "./validation/plotter";
+import { fileLimit } from "./validation/plotter";
 import { inspector } from "./ui/inspector";
-import { finalPaths, pathData, recover, serialise } from "./export/svg";
+import { finalPaths, pathData, recover } from "./export/svg";
 import { clamp, distance } from "./core/geometry";
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const btn = (id: string) => get<HTMLButtonElement>(id);
 const sheet = document.querySelector<SVGSVGElement>("#sheet")!;
-const storageKey = "optical-plot-studio.project.v1";
+const storageKey = "optical-plot-studio.project.v2";
 const ns = "http://www.w3.org/2000/svg";
 const copy = (p: Project) => structuredClone(p);
 let project = copy(classic);
 try {
-  const saved = localStorage.getItem(storageKey);
+  const saved =
+    localStorage.getItem(storageKey) ??
+    localStorage.getItem("optical-plot-studio.project.v1");
   if (saved) project = recover(saved);
 } catch {
   /* A fresh sheet works without storage. */
@@ -31,21 +49,38 @@ try {
 let committed = JSON.stringify(project);
 let undo: string[] = [],
   redo: string[] = [];
-let svgText = "",
-  zoom = 1,
+let plan: Plan | undefined;
+let activePass = -1;
+let exporting = false;
+let zoom = 1,
   guides = false,
   pan = { x: 0, y: 0 },
   spaceDown = false;
 let queued = 0,
   geometryKey = "",
   cached: DrawingPath[] = [];
+let noticeTimer: number;
 const message = (text: string) => {
+  window.clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => (get("notice").textContent = ""), 5500);
   get("notice").textContent = text;
 };
 const sync = mountControls(get("controls"), (key, value, commit) => {
   setField(project, key, value);
   update(commit);
 });
+const twoInks = get<HTMLInputElement>("two-inks");
+const secondColour = get<HTMLInputElement>("vertical-colour");
+twoInks.onchange = () => {
+  if (twoInks.checked) project.grid.verticalColour = secondColour.value;
+  else delete project.grid.verticalColour;
+  update();
+};
+secondColour.onchange = () => {
+  project.grid.verticalColour = secondColour.value;
+  update();
+};
+bindPassControls(() => update(false));
 function storeValid() {
   if (checkProject(project).length === 0)
     try {
@@ -64,6 +99,11 @@ function update(commit = true) {
     storeValid();
   }
   sync(project);
+  twoInks.checked = Boolean(project.grid.verticalColour);
+  get("vertical-label").hidden = !twoInks.checked;
+  if (project.grid.verticalColour)
+    secondColour.value = project.grid.verticalColour;
+  activePass = -1;
   const preset = get<HTMLSelectElement>("preset");
   const { paper, sphere, grid } = project;
   const span = Math.min(paper.width, paper.height) - 2 * paper.margin;
@@ -81,7 +121,7 @@ function update(commit = true) {
   btn("undo").disabled = !undo.length;
   btn("redo").disabled = !redo.length;
   btn("export").disabled = true;
-  svgText = "";
+  plan = undefined;
   if (!queued) queued = requestAnimationFrame(render);
 }
 function fitPreview() {
@@ -150,9 +190,72 @@ function showErrors(errors: string[]) {
   }
   box.append(status);
   get("report").replaceChildren(box);
+  clearPasses("");
+  get("view-label").hidden = true;
   document.getElementById("ink")!.replaceChildren();
   btn("export").disabled = true;
-  svgText = "";
+  plan = undefined;
+}
+// The SVG preview is bounded independently from the export. Every stroke
+// keeps its endpoints. The full rounded geometry always drives the files.
+function drawPreview() {
+  const ink = document.getElementById("ink")!;
+  const chosen = plan?.files[activePass];
+  const paths = chosen?.paths ?? cached;
+  const marks = chosen?.marks ?? plan?.files[0]?.marks ?? [];
+  const vertices = paths.reduce((n, line) => n + line.points.length, 0);
+  const stride = Math.max(1, Math.ceil(vertices / previewPointLimit));
+  const key = JSON.stringify([
+    geometryKey,
+    activePass,
+    plan?.projectId,
+    marks.length,
+  ]);
+  if (ink.getAttribute("data-key") !== key || !ink.childNodes.length) {
+    const fragment = document.createDocumentFragment();
+    for (const line of [...paths, ...marks]) {
+      const path = document.createElementNS(ns, "path");
+      const sample =
+        stride === 1
+          ? line.points
+          : line.points.filter(
+              (_, i) => i % stride === 0 || i === line.points.length - 1,
+            );
+      path.setAttribute("d", pathData(sample));
+      if (line.colour) path.setAttribute("stroke", line.colour);
+      fragment.append(path);
+    }
+    ink.replaceChildren(fragment);
+    ink.setAttribute("data-key", key);
+  }
+  ink.setAttribute("stroke", project.pen.colour);
+  const width = project.pen.width + 2 * project.pen.inkSpread;
+  ink.setAttribute(
+    "stroke-width",
+    String(get<HTMLInputElement>("simulate").checked ? width : 0.09),
+  );
+  const label = get("view-label");
+  label.hidden = !chosen && stride === 1;
+  label.textContent = [
+    chosen ? "Pass " + chosen.sequence + " · " + chosen.label : "",
+    stride > 1 ? "Reduced preview · full detail in export" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (plan)
+    showPasses(plan, activePass, (index) => {
+      activePass = index;
+      drawPreview();
+    });
+}
+function refreshButton() {
+  const count = plan?.files.length ?? 0;
+  btn("export").disabled = exporting || count === 0;
+  btn("export").textContent = exporting
+    ? "Preparing files…"
+    : count > 1
+      ? "Export " + count + " passes · ZIP"
+      : "Export SVG ↗";
 }
 function render() {
   if (queued) cancelAnimationFrame(queued);
@@ -180,43 +283,32 @@ function render() {
   try {
     const key = JSON.stringify([paper, grid, sphere, sampling]);
     if (key !== geometryKey) {
-      cached = finalPaths(project, buildDrawing(project));
+      cached = assignInk(
+        project,
+        finalPaths(project, buildDrawing(project, { purpose: "export" })),
+      );
       geometryKey = key;
     }
-    const analysis = analyse(project),
-      stats = statistics(cached),
-      compat = importProfile(project, cached);
-    const encoded = serialise(project, cached),
-      bytes = new Blob([encoded]).size;
-    if (bytes > fileLimit)
-      compat.errors.push("SVG exceeds the 8 MiB importer file limit.");
-    const ink = document.getElementById("ink")!;
-    if (ink.getAttribute("data-key") !== key || !ink.childNodes.length) {
-      const fragment = document.createDocumentFragment();
-      for (const line of cached) {
-        const path = document.createElementNS(ns, "path");
-        path.setAttribute("d", pathData(line.points));
-        fragment.append(path);
-      }
-      ink.replaceChildren(fragment);
-      ink.setAttribute("data-key", key);
+    const analysis = analyse(project);
+    try {
+      plan = makePlan(project, cached, settings());
+    } catch (error) {
+      plan = undefined;
+      clearPasses(
+        error instanceof Error
+          ? error.message
+          : "Choose another allocation method.",
+      );
     }
-    ink.setAttribute("stroke", pen.colour);
-    ink.setAttribute(
-      "stroke-width",
-      String(
-        get<HTMLInputElement>("simulate").checked ? analysis.effective : 0.09,
-      ),
-    );
+    drawPreview();
+    const stats = plan?.totals ?? statistics(cached);
     get("report").innerHTML = inspector(
       project,
       analysis,
       stats,
-      compat,
-      bytes,
+      plan?.totals.bytes ?? 0,
     );
-    svgText = compat.errors.length ? "" : encoded;
-    btn("export").disabled = !svgText;
+    refreshButton();
     const reduce = get("reduce");
     if (reduce && analysis.maxStrength !== null) {
       const pitch = Math.min(
@@ -267,7 +359,15 @@ function applyHistory(back: boolean) {
 }
 btn("undo").onclick = () => applyHistory(true);
 btn("redo").onclick = () => applyHistory(false);
+btn("a4-sphere").onclick = () => {
+  project = copy(classic);
+  setField(project, "paper.format", "A4");
+  configure("family");
+  resetView();
+  update();
+};
 btn("reset").onclick = () => {
+  configure("automatic");
   project = copy(classic);
   resetView();
   update();
@@ -315,16 +415,21 @@ preset.onchange = () => {
   update();
 };
 let downloads = 0;
-function download(data: string, type: string, suffix: string) {
+function download(
+  data: BlobPart,
+  type: string,
+  suffix: string,
+  source = project,
+) {
   const link = document.createElement("a"),
     url = URL.createObjectURL(new Blob([data], { type }));
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   link.href = url;
   link.download =
     "OPS-InvisibleSphere-" +
-    project.paper.format +
+    source.paper.format +
     "-" +
-    project.pen.profile +
+    source.pen.profile +
     "-" +
     date +
     "-" +
@@ -335,9 +440,29 @@ function download(data: string, type: string, suffix: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   message("Downloaded " + link.download);
 }
-btn("export").onclick = () => {
-  render();
-  if (svgText) download(svgText, "image/svg+xml", "svg");
+btn("export").onclick = async () => {
+  if (exporting) return;
+  if (queued) render();
+  const selected = plan;
+  if (!selected) return;
+  if (selected.files.length === 1) {
+    download(selected.files[0].svg, "image/svg+xml", "svg");
+    return;
+  }
+  exporting = true;
+  refreshButton();
+  try {
+    const image = await previewPng(selected);
+    const zip = encodeArchive(selected, image);
+    download(new Uint8Array(zip), "application/zip", "zip", selected.project);
+  } catch (error) {
+    message(
+      error instanceof Error ? error.message : "Could not create the archive.",
+    );
+  } finally {
+    exporting = false;
+    refreshButton();
+  }
 };
 btn("save").onclick = () =>
   download(JSON.stringify(project, null, 2), "application/json", "json");
@@ -349,7 +474,32 @@ file.onchange = async () => {
     if (!chosen) return;
     if (chosen.size > fileLimit)
       throw Error("Choose a project smaller than 8 MiB.");
-    const loaded = recover(await chosen.text());
+    const text = await chosen.text();
+    const loaded = recover(text);
+    configure("automatic");
+    if (text.trim().startsWith("<")) {
+      const details = new DOMParser()
+        .parseFromString(text, "image/svg+xml")
+        .querySelector("metadata#optical-plot-pass")?.textContent;
+      if (details) {
+        try {
+          const opts = JSON.parse(details)?.options;
+          if (
+            opts &&
+            ["automatic", "single", "family", "colour", "region"].includes(
+              opts.mode,
+            ) &&
+            Number.isInteger(opts.target) &&
+            opts.target >= 50000 &&
+            opts.target <= 250000 &&
+            typeof opts.registration === "boolean"
+          )
+            configure(opts.mode, opts.target, opts.registration);
+        } catch {
+          /* A drawing can be recovered independently of the export preferences. */
+        }
+      }
+    }
     project = loaded;
     undo = [];
     redo = [];
@@ -383,7 +533,10 @@ btn("guides").onclick = () => {
   btn("guides").setAttribute("aria-pressed", String(guides));
   overlay();
 };
-get("simulate").onchange = render;
+get("simulate").onchange = () => {
+  if (plan) drawPreview();
+  else render();
+};
 new ResizeObserver(fitPreview).observe(get("board"));
 get("board").addEventListener(
   "wheel",

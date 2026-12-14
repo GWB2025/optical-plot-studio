@@ -1,7 +1,7 @@
 name: Test studio
 on:
   push:
-    branches: [main]
+    branches: [main, develop/v0.2]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -31,7 +31,7 @@ jobs:
           TA4_IMPORTER: /tmp/ops-svg-import.js
       - name: Check published build and reference drawing
         run: |
-          cmp docs/index.html dist/Optical-Plot-Studio.html
+          cmp docs/preview/index.html dist/Optical-Plot-Studio.html
           cmp examples/Classic-Sphere-A6-EF.svg test-results/Classic-Sphere-A6-EF.svg
       - uses: actions/upload-artifact@v4
         if: always()

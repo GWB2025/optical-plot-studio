@@ -1,5 +1,5 @@
 import { analyse, statistics } from "../validation/inspect";
-import { pointLimit, importProfile } from "../validation/plotter";
+
 import { criticalStrength } from "../generators/sphere";
 import type { Project } from "../project";
 
@@ -24,29 +24,20 @@ export function inspector(
   c: Project,
   a: ReturnType<typeof analyse>,
   s: ReturnType<typeof statistics>,
-  importer: ReturnType<typeof importProfile>,
+
   bytes: number,
 ) {
-  const warnings = [...a.warnings];
-  if (importer.points > pointLimit * 0.75)
-    warnings.push("Approaching the importer’s resampled point limit.");
-  const blocked = importer.errors.length > 0,
-    warn = warnings.length > 0;
-  const state = blocked
-    ? "Export blocked"
-    : warn
-      ? "Review before plotting"
-      : "Within analytical limits";
-  const notes = [...importer.errors, ...warnings]
-    .map((m) => "<p>" + m + "</p>")
-    .join("");
+  const warnings = a.warnings;
+  const warn = warnings.length > 0;
+  const state = warn ? "Review before plotting" : "Within analytical limits";
+  const notes = warnings.map((m) => "<p>" + m + "</p>").join("");
   const reserve =
     a.reserve === null
       ? "—"
       : (a.reserve >= 0 ? "+" : "") + a.reserve.toFixed(1) + "%";
   return (
     '<section class="block"><div class="status ' +
-    (blocked ? "err" : warn ? "warn" : "") +
+    (warn ? "warn" : "") +
     '"><strong>' +
     state +
     "</strong>" +
@@ -87,21 +78,9 @@ export function inspector(
         ["Pen-down distance", (s.down / 1000).toFixed(3) + " m"],
         ["Inter-stroke travel", (s.up / 1000).toFixed(3) + " m"],
         ["Pen lifts", num(s.lifts)],
-        ["SVG size", (bytes / 1024).toFixed(1) + " KiB"],
+        ["SVG files", (bytes / 1024).toFixed(1) + " KiB"],
       ],
-      "Distances follow export order and exclude homing.",
-    ) +
-    '<section class="block"><h3 class="eyebrow">T-A4 import estimate</h3><div class="meter"><span style="width:' +
-    Math.min(100, (100 * importer.points) / pointLimit) +
-    '%"></span></div>' +
-    '<p class="tagline">' +
-    num(importer.points) +
-    " / " +
-    num(pointLimit) +
-    ' sampled points</p><p class="reportnote">' +
-    (importer.rotate
-      ? "Rotate the SVG by 90° in SVG Plotter and select actual size."
-      : "Select actual size in SVG Plotter.") +
-    "</p></section>"
+      "Totals include every exported pass. Travel excludes homing and movement between files.",
+    )
   );
 }
