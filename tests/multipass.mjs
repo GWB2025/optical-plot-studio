@@ -232,6 +232,24 @@ try {
   await selectMode("family");
   assert.equal(await page.inputValue("#export-target"), "250000");
   const pass = await verifyArchive("A4-Family.zip", reference, 2, 250000);
+  const exportButton = page.locator("#export");
+  await exportButton.hover();
+  const contrast = await exportButton.evaluate((button) => {
+    const style = getComputedStyle(button);
+    function luminance(rgb) {
+      const [r, g, b] = rgb.match(/\d+/g).map((channel) => {
+        const value = Number(channel) / 255;
+        return value <= 0.04045
+          ? value / 12.92
+          : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    const fg = luminance(style.color),
+      bg = luminance(style.backgroundColor);
+    return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+  });
+  assert.ok(contrast >= 4.5, "Export label must stay legible on hover");
   assert.deepEqual(
     report["A4-Family.zip"].map((p) => p.paths).sort((a, b) => a - b),
     [109, 159],
