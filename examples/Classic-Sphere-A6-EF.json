@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "algorithmVersion": 1,
   "design": "invisible-sphere",
   "name": "Classic Sphere",
@@ -12,6 +12,7 @@
     "margin": 10
   },
   "grid": {
+    "geometry": "rectangular",
     "spacingX": 1.75,
     "spacingY": 1.75,
     "linked": true,

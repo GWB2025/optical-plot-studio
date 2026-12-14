@@ -221,7 +221,7 @@ describe("plotter analysis and export", () => {
       c.grid.horizontalEnabled = c.grid.verticalEnabled = false;
     if (kind === "fold") c.sphere.strength = 1.25;
     if (kind === "quality") c.sampling.tolerance = 0;
-    if (kind === "version") Object.assign(c, { schemaVersion: 2 });
+    if (kind === "version") Object.assign(c, { schemaVersion: 3 });
     if (kind === "colour") c.pen.colour = "invalid";
     expect(checkProject(c).length).toBeGreaterThan(0);
   });

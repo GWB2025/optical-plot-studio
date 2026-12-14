@@ -1,5 +1,6 @@
 import {
   classic,
+  isPenColour,
   nibs,
   paperSizes,
   qualities,
@@ -29,11 +30,15 @@ export function checkProject(value: unknown): string[] {
   const errors: string[] = [];
   const range = (v: number, a: number, b: number) => v >= a && v <= b;
   if (
-    c.schemaVersion !== 1 ||
+    c.schemaVersion !== classic.schemaVersion ||
     c.algorithmVersion !== 1 ||
     c.design !== "invisible-sphere"
   )
     errors.push("Unsupported project version or design.");
+  if (grid.geometry !== "rectangular")
+    errors.push("Unsupported grid geometry.");
+  if (grid.verticalColour !== undefined && !isPenColour(grid.verticalColour))
+    errors.push("Choose a valid vertical stroke colour.");
   if (
     !(Object.hasOwn(paperSizes, paper.format) || paper.format === "Custom") ||
     !["portrait", "landscape"].includes(paper.orientation) ||
@@ -82,7 +87,7 @@ export function checkProject(value: unknown): string[] {
     !range(pen.inkSpread, 0, 0.3) ||
     !range(pen.spacingMultiplier, 1, 3) ||
     !(Object.hasOwn(nibs, pen.profile) || pen.profile === "Custom") ||
-    !/^#[0-9a-f]{6}$/i.test(pen.colour)
+    !isPenColour(pen.colour)
   )
     errors.push("Choose a valid pen width, colour and spacing factor.");
   if (

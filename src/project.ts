@@ -10,8 +10,11 @@ export interface Bounds {
 }
 export interface DrawingPath {
   id: string;
-  family: "horizontal" | "vertical" | "border";
+  family: string;
   sourceIndex: number;
+  sourceCurveId?: string;
+  colour?: string;
+  closed?: boolean;
   points: Point[];
 }
 export const paperSizes = {
@@ -26,7 +29,7 @@ export const qualities = {
   fine: { tolerance: 0.01, maximumSegmentLength: 1, maximumDepth: 24 },
 } as const;
 export interface Project {
-  schemaVersion: 1;
+  schemaVersion: 2;
   algorithmVersion: 1;
   design: "invisible-sphere";
   name: string;
@@ -39,6 +42,8 @@ export interface Project {
     margin: number;
   };
   grid: {
+    geometry: "rectangular";
+    verticalColour?: string;
     spacingX: number;
     spacingY: number;
     linked: boolean;
@@ -73,7 +78,7 @@ export interface Project {
   };
 }
 export const classic: Project = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   algorithmVersion: 1,
   design: "invisible-sphere",
   name: "Classic Sphere",
@@ -86,6 +91,7 @@ export const classic: Project = {
     margin: 10,
   },
   grid: {
+    geometry: "rectangular",
     spacingX: 1.75,
     spacingY: 1.75,
     linked: true,
@@ -114,6 +120,28 @@ export const classic: Project = {
   },
   sampling: { quality: "standard", ...qualities.standard },
 };
+/** Upgrade only the format. Leave every numeric setting and algorithm version intact. */
+export function migrateProject(value: unknown): unknown {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("schemaVersion" in value) ||
+    value.schemaVersion !== 1 ||
+    !("grid" in value) ||
+    typeof value.grid !== "object" ||
+    !value.grid ||
+    Array.isArray(value.grid)
+  )
+    return value;
+  return {
+    ...value,
+    schemaVersion: 2,
+    grid: { geometry: "rectangular", ...value.grid },
+  };
+}
+export function isPenColour(value: unknown): value is string {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+}
 export function paperBounds(paper: Project["paper"]): Bounds {
   return {
     minX: paper.margin,
