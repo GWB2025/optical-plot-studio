@@ -75,6 +75,15 @@ try {
     await page.locator("#report").textContent(),
     /Review before plotting/,
   );
+  await page.locator("#reduce").click();
+  await settle();
+  assert.equal(await page.locator("#grid-spacingX").inputValue(), "1.75");
+  assert.match(
+    await page.locator("#report").textContent(),
+    /Within analytical limits/,
+  );
+  await page.locator("#undo").click();
+  await settle();
   await page.locator("#increase").click();
   await settle();
   assert.match(
@@ -88,6 +97,7 @@ try {
   await settle();
   assert.equal(await page.locator("#handle-radius").count(), 1);
   assert.ok(!svg.includes("handle-radius"));
+  await page.locator("#handle-radius").scrollIntoViewIfNeeded();
   const handle = await page.locator("#handle-radius").boundingBox();
   await page.mouse.move(
     handle.x + handle.width / 2,

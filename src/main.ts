@@ -65,7 +65,19 @@ function update(commit = true) {
   }
   sync(project);
   const preset = get<HTMLSelectElement>("preset");
-  preset.value = Object.hasOwn(presets, project.name) ? project.name : "";
+  const { paper, sphere, grid } = project;
+  const span = Math.min(paper.width, paper.height) - 2 * paper.margin;
+  const selected = Object.entries(presets).find(
+    ([, [r, a, p, s]]) =>
+      Math.abs(sphere.radius - clamp((r * span) / 85, 5, 150)) < 1e-7 &&
+      sphere.strength === a &&
+      sphere.exponent === p &&
+      grid.spacingX === s &&
+      grid.spacingY === s &&
+      Math.abs(sphere.centre.x - paper.width / 2) < 1e-7 &&
+      Math.abs(sphere.centre.y - paper.height / 2) < 1e-7,
+  );
+  preset.value = selected?.[0] ?? "";
   btn("undo").disabled = !undo.length;
   btn("redo").disabled = !redo.length;
   btn("export").disabled = true;
@@ -205,6 +217,21 @@ function render() {
     );
     svgText = compat.errors.length ? "" : encoded;
     btn("export").disabled = !svgText;
+    const reduce = get("reduce");
+    if (reduce && analysis.maxStrength !== null) {
+      const pitch = Math.min(
+        grid.horizontalEnabled ? grid.spacingY : Infinity,
+        grid.verticalEnabled ? grid.spacingX : Infinity,
+      );
+      const target =
+        sphere.strength >= 0
+          ? Math.floor(100 * analysis.maxStrength) / 100
+          : Math.ceil(100 * (analysis.recommended / pitch - 1)) / 100;
+      reduce.onclick = () => {
+        sphere.strength = target;
+        update();
+      };
+    }
     const increase = get("increase");
     if (increase) {
       const required =
@@ -264,7 +291,7 @@ btn("maxradius").onclick = () => {
   update();
 };
 const preset = get<HTMLSelectElement>("preset");
-preset.add(new Option("Imported project", ""));
+preset.add(new Option("Custom settings", ""));
 preset.options[0].disabled = true;
 for (const name of Object.keys(presets)) preset.add(new Option(name, name));
 preset.onchange = () => {

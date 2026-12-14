@@ -57,7 +57,11 @@ export function inspector(
     "</strong>" +
     '<span class="tagline">Relative to the selected pen spacing</span>' +
     (a.reserve !== null && a.reserve < 0 && a.derivative > 0
-      ? '<div class="fieldbuttons"><button id="increase">Increase spacing</button></div>'
+      ? '<div class="fieldbuttons"><button id="increase">Increase spacing</button>' +
+        (a.maxStrength === null
+          ? ""
+          : '<button id="reduce">Reduce distortion</button>') +
+        "</div>"
       : "") +
     "</section>" +
     block(
@@ -70,6 +74,7 @@ export function inspector(
           a.spacing === null ? "—" : a.spacing.toFixed(3) + " mm",
         ],
         ["Minimum radial scale", a.derivative.toFixed(3)],
+        ["Max. outward strength for pen", a.maxStrength?.toFixed(3) ?? "—"],
         ["Folding strength", criticalStrength(c.sphere.exponent).toFixed(3)],
       ],
       "¹ Both spacings are centre to centre. Paper and ink affect the physical result.",
